@@ -46,38 +46,18 @@ fn target_root(manifest: &Path, out_dir: &Path) -> PathBuf {
         .unwrap_or_else(|| out_dir.to_path_buf())
 }
 
-fn parse_semver_tag(tag: &str) -> Option<(u32, u32, u32)> {
-    let rest = tag.strip_prefix('v')?;
-    if rest.contains('-') {
-        return None;
-    }
-    let mut parts = rest.split('.');
-    let major = parts.next()?.parse().ok()?;
-    let minor = parts.next()?.parse().ok()?;
-    let patch = parts.next()?.parse().ok()?;
-    if parts.next().is_some() {
-        return None;
-    }
-    Some((major, minor, patch))
-}
-
 fn resolve_latest_release_tag(target_dir: &Path) -> String {
+    let min_version = tag_check::parse_semver_tag(DEFAULT_TAG).expect("valid default TA-Lib tag");
+
     if let Ok(entries) = fs::read_dir(target_dir) {
-        let mut cached: Vec<(u32, u32, u32, String)> = entries
-            .flatten()
-            .filter_map(|entry| {
-                let path = entry.path();
-                if !is_source_tree(&path) {
-                    return None;
-                }
-                let name = entry.file_name().into_string().ok()?;
-                let tag = name.strip_prefix("ta-lib-")?;
-                let (maj, min, pat) = parse_semver_tag(tag)?;
-                Some((maj, min, pat, tag.to_owned()))
-            })
-            .collect();
-        cached.sort();
-        if let Some((_, _, _, tag)) = cached.pop() {
+        let cached = entries.flatten().filter_map(|entry| {
+            if !is_source_tree(&entry.path()) {
+                return None;
+            }
+            let name = entry.file_name().into_string().ok()?;
+            name.strip_prefix("ta-lib-").map(str::to_owned)
+        });
+        if let Some(tag) = tag_check::latest_compatible_tag(cached, min_version) {
             return tag;
         }
     }
@@ -88,18 +68,12 @@ fn resolve_latest_release_tag(target_dir: &Path) -> String {
         && output.status.success()
         && let Ok(stdout) = String::from_utf8(output.stdout)
     {
-        let mut tags: Vec<(u32, u32, u32, String)> = stdout
-            .lines()
-            .filter_map(|line| {
-                let ref_name = line.split_whitespace().nth(1)?;
-                let tag = ref_name.strip_prefix("refs/tags/")?;
-                let (maj, min, pat) = parse_semver_tag(tag)?;
-                Some((maj, min, pat, tag.to_owned()))
-            })
-            .collect();
-        tags.sort();
-        if let Some((_, _, _, tag)) = tags.pop() {
-            return tag;
+        let tags = stdout.lines().filter_map(|line| {
+            let ref_name = line.split_whitespace().nth(1)?;
+            ref_name.strip_prefix("refs/tags/")
+        });
+        if let Some(tag) = tag_check::latest_compatible_tag(tags, min_version) {
+            return tag.to_owned();
         }
     }
 

@@ -72,9 +72,13 @@ pub const TA_OUT_NULLABLE: TA_OutputFlags = 0x0000_2000;
 pub const TA_OUT_DISPLAY_SHIFT: TA_OutputFlags = 0x0000_4000;
 pub const TA_OUT_PATTERN_WEAK: TA_OutputFlags = 0x0000_8000;
 
-pub const TA_FUNC_UNST_COUNT: usize = if cfg!(feature = "stable") { 27 } else { 37 };
+/// Number of unstable-period IDs bound by this crate, excluding `TA_FUNC_UNST_ALL`.
+/// Upstream development builds may define additional native IDs.
+pub const TA_FUNC_UNST_COUNT: usize = 37;
 pub const TA_MATYPE_MIN: c_uint = 0;
-pub const TA_MATYPE_MAX: c_uint = if cfg!(feature = "stable") { 13 } else { 15 };
+/// Highest moving-average type bound by this crate.
+/// Upstream development builds may define additional native types.
+pub const TA_MATYPE_MAX: c_uint = 15;
 
 /// Native return code, including internal-error identifiers and unknown future values.
 #[repr(transparent)]
@@ -184,10 +188,18 @@ pub enum TA_MAType {
     TA_MAType_DEFAULT = 11,
     TA_MAType_ZLEMA = 12,
     TA_MAType_RMA = 13,
-    #[cfg(not(feature = "stable"))]
     TA_MAType_VIDYA = 14,
-    #[cfg(not(feature = "stable"))]
     TA_MAType_ALMA = 15,
+}
+
+/// Selects the initial seed used by the native EMA family.
+#[repr(u32)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+pub enum TA_EMAVariation {
+    /// Seed with the arithmetic mean of the initial period.
+    TA_EMAVariation_SMA_SEED = 0,
+    /// Seed with the first input value.
+    TA_EMAVariation_FIRST_BAR_SEED = 1,
 }
 
 #[repr(u32)]
@@ -220,25 +232,15 @@ pub enum TA_FuncUnstId {
     TA_FUNC_UNST_RMA = 24,
     TA_FUNC_UNST_HA = 25,
     TA_FUNC_UNST_RVI = 26,
-    #[cfg(not(feature = "stable"))]
     TA_FUNC_UNST_FRAMA = 27,
-    #[cfg(not(feature = "stable"))]
     TA_FUNC_UNST_MCGD = 28,
-    #[cfg(not(feature = "stable"))]
     TA_FUNC_UNST_VIDYA = 29,
-    #[cfg(not(feature = "stable"))]
     TA_FUNC_UNST_STC = 30,
-    #[cfg(not(feature = "stable"))]
     TA_FUNC_UNST_SWAK_GAUSS = 31,
-    #[cfg(not(feature = "stable"))]
     TA_FUNC_UNST_SWAK_BUTTER = 32,
-    #[cfg(not(feature = "stable"))]
     TA_FUNC_UNST_SWAK_HP = 33,
-    #[cfg(not(feature = "stable"))]
     TA_FUNC_UNST_SWAK_2PHP = 34,
-    #[cfg(not(feature = "stable"))]
     TA_FUNC_UNST_SWAK_BP = 35,
-    #[cfg(not(feature = "stable"))]
     TA_FUNC_UNST_FISHER = 36,
     TA_FUNC_UNST_ALL = 65535,
 }
@@ -410,6 +412,9 @@ pub type TA_CallForEachFunc =
 include!(concat!(env!("OUT_DIR"), "/bindings.rs"));
 
 #[cfg(test)]
+mod tag_check;
+
+#[cfg(test)]
 mod tests {
     use core::mem::{offset_of, size_of};
 
@@ -417,10 +422,11 @@ mod tests {
 
     #[test]
     fn abi_manifest_struct_sizes_and_offsets_match() {
-        let expected_functions = if cfg!(feature = "stable") { 2451 } else { 3122 };
-        let expected_streams = if cfg!(feature = "stable") { 201 } else { 237 };
-        assert_eq!(GENERATED_FUNCTION_COUNT, expected_functions);
-        assert_eq!(GENERATED_STREAM_TYPE_COUNT, expected_streams);
+        const {
+            assert!(GENERATED_FUNCTION_COUNT >= 3_122);
+            assert!(GENERATED_STREAM_TYPE_COUNT >= 237);
+        }
+        assert_eq!(size_of::<TA_EMAVariation>(), 4);
 
         assert_eq!(size_of::<TA_FuncInfo>(), 48);
         assert_eq!(offset_of!(TA_FuncInfo, name), 0);
@@ -519,6 +525,11 @@ mod tests {
         // SAFETY: TA_Initialize and TA_SMA are called with valid stack buffers.
         unsafe {
             assert_eq!(TA_Initialize(), TA_RetCode::TA_SUCCESS);
+            #[cfg(not(feature = "stable"))]
+            assert_eq!(
+                TA_GetEMAVariation(),
+                TA_EMAVariation::TA_EMAVariation_SMA_SEED
+            );
             let input = [1.0_f64, 2.0, 3.0, 4.0, 5.0];
             let mut out = [0.0_f64; 5];
             let mut beg = 0_i32;

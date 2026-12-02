@@ -110,25 +110,15 @@ const UNSTABLE_IDS: &[ta::FuncUnstId] = &[
     ta::FuncUnstId::TA_FUNC_UNST_RMA,
     ta::FuncUnstId::TA_FUNC_UNST_HA,
     ta::FuncUnstId::TA_FUNC_UNST_RVI,
-    #[cfg(not(feature = "stable"))]
     ta::FuncUnstId::TA_FUNC_UNST_FRAMA,
-    #[cfg(not(feature = "stable"))]
     ta::FuncUnstId::TA_FUNC_UNST_MCGD,
-    #[cfg(not(feature = "stable"))]
     ta::FuncUnstId::TA_FUNC_UNST_VIDYA,
-    #[cfg(not(feature = "stable"))]
     ta::FuncUnstId::TA_FUNC_UNST_STC,
-    #[cfg(not(feature = "stable"))]
     ta::FuncUnstId::TA_FUNC_UNST_SWAK_GAUSS,
-    #[cfg(not(feature = "stable"))]
     ta::FuncUnstId::TA_FUNC_UNST_SWAK_BUTTER,
-    #[cfg(not(feature = "stable"))]
     ta::FuncUnstId::TA_FUNC_UNST_SWAK_HP,
-    #[cfg(not(feature = "stable"))]
     ta::FuncUnstId::TA_FUNC_UNST_SWAK_2PHP,
-    #[cfg(not(feature = "stable"))]
     ta::FuncUnstId::TA_FUNC_UNST_SWAK_BP,
-    #[cfg(not(feature = "stable"))]
     ta::FuncUnstId::TA_FUNC_UNST_FISHER,
 ];
 
@@ -312,7 +302,7 @@ impl Drop for ParamHolder {
 }
 
 #[test]
-fn abstract_abi_allocates_and_inspects_all_201_functions() {
+fn abstract_abi_inspects_native_catalog() {
     let _runtime = RuntimeGuard::new();
     let mut raw_groups = ptr::null_mut();
     assert_eq!(
@@ -397,8 +387,7 @@ fn abstract_abi_allocates_and_inspects_all_201_functions() {
             }
         }
     }
-    let expected_funcs = if cfg!(feature = "stable") { 201 } else { 237 };
-    assert_eq!(functions.len(), expected_funcs);
+    assert!(functions.len() >= 237);
     assert_eq!(functions.len(), sys::GENERATED_STREAM_TYPE_COUNT);
     assert!(functions.contains("SMA") && functions.contains("CDLDOJI"));
 }

@@ -10,16 +10,14 @@ use std::{
     process::Command,
 };
 
+#[path = "src/tag_check.rs"]
+mod tag_check;
+
 const REPOSITORY: &str = "https://github.com/TA-Lib/ta-lib.git";
 const DEFAULT_BRANCH: &str = "main";
-const DEFAULT_TAG: &str = "v0.8.1";
-
-const EXPECTED_MIN_FUNCTIONS: usize = if cfg!(feature = "stable") {
-    2_451
-} else {
-    3_122
-};
-const EXPECTED_MIN_STREAMS: usize = if cfg!(feature = "stable") { 201 } else { 237 };
+const DEFAULT_TAG: &str = "v0.8.3";
+const EXPECTED_MIN_FUNCTIONS: usize = 3_122;
+const EXPECTED_MIN_STREAMS: usize = 237;
 
 fn is_source_tree(path: &Path) -> bool {
     path.join("CMakeLists.txt").is_file()
@@ -108,32 +106,6 @@ fn resolve_latest_release_tag(target_dir: &Path) -> String {
     DEFAULT_TAG.to_owned()
 }
 
-fn verify_cached_tag(source: &Path, expected_tag: &str) {
-    if source.join(".git").exists() {
-        let output = Command::new("git")
-            .arg("-C")
-            .arg(source)
-            .args(["describe", "--tags", "--exact-match", "HEAD"])
-            .output()
-            .expect("verify TA-Lib tag");
-        assert!(
-            output.status.success(),
-            "failed to describe TA-Lib tag at {}",
-            source.display()
-        );
-        let actual = String::from_utf8(output.stdout)
-            .expect("UTF-8 tag")
-            .trim()
-            .to_owned();
-        assert_eq!(
-            actual,
-            expected_tag,
-            "TA-Lib cached tag mismatch at {}",
-            source.display()
-        );
-    }
-}
-
 fn verify_cached_branch(source: &Path, expected_branch: &str) {
     if source.join(".git").exists() {
         let output = Command::new("git")
@@ -161,13 +133,19 @@ fn verify_cached_branch(source: &Path, expected_branch: &str) {
 }
 
 fn clone_into_target(target_dir: &Path, git_ref: &str, verify_tag: bool) -> PathBuf {
+    let verify = |source: &Path| {
+        if verify_tag {
+            if let Err(error) = tag_check::verify_cached_tag(source, git_ref) {
+                panic!("{error}");
+            }
+        } else {
+            verify_cached_branch(source, git_ref);
+        }
+    };
+
     let cache = target_dir.join(format!("ta-lib-{git_ref}"));
     if is_source_tree(&cache) {
-        if verify_tag {
-            verify_cached_tag(&cache, git_ref);
-        } else {
-            verify_cached_branch(&cache, git_ref);
-        }
+        verify(&cache);
         return cache;
     }
 
@@ -182,11 +160,7 @@ fn clone_into_target(target_dir: &Path, git_ref: &str, verify_tag: bool) -> Path
         status.success(),
         "failed to clone TA-Lib ref {git_ref} from {REPOSITORY}"
     );
-    if verify_tag {
-        verify_cached_tag(&staging, git_ref);
-    } else {
-        verify_cached_branch(&staging, git_ref);
-    }
+    verify(&staging);
     if !is_source_tree(&cache) && cache.exists() {
         drop(fs::remove_dir_all(&cache));
     }
@@ -198,11 +172,7 @@ fn clone_into_target(target_dir: &Path, git_ref: &str, verify_tag: bool) -> Path
         );
         drop(fs::remove_dir_all(&staging));
     }
-    if verify_tag {
-        verify_cached_tag(&cache, git_ref);
-    } else {
-        verify_cached_branch(&cache, git_ref);
-    }
+    verify(&cache);
     cache
 }
 
@@ -376,6 +346,7 @@ fn generate_bindings(source: &Path, out_dir: &Path) {
 fn main() {
     println!("cargo:rerun-if-env-changed=TA_LIB_DIR");
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=src/tag_check.rs");
 
     let pointer_width = env::var("CARGO_CFG_TARGET_POINTER_WIDTH").unwrap_or_default();
     assert_eq!(

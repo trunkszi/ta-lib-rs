@@ -10,7 +10,7 @@ use ta_lib::{MAType, initialize};
 /// - `<name>` (`f64` allocating batch function)
 /// - `<name>_f32` (`f32` allocating batch function)
 /// - `<name>_into` and `<name>_f32_into` (zero-allocation caller-slice functions)
-/// - `<name>_lookback` (and `<name>_display_shift` on `pre-release`)
+/// - `<name>_lookback` and `<name>_display_shift`
 /// - `<StreamName>` (RAII streaming state machine with `open`, `open_and_fill`, `peek`, `update`,
 ///   `try_clone`)
 #[allow(clippy::too_many_arguments)]

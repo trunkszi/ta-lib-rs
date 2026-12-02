@@ -62,8 +62,7 @@ fn main() -> Result<()> {
         );
     }
 
-    // 4. Chart display shift metadata (`pre-release` feature)
-    #[cfg(not(feature = "stable"))]
+    // 4. Chart display shift metadata
     {
         use ta_lib::{ichimoku_display_shift, sma_display_shift};
         let sma_shift = sma_display_shift(Some(5), 0).context("SMA display shift")?;

@@ -1,11 +1,10 @@
 # ta-lib-rs
 
-Rust 2024 bindings for the upstream TA-Lib C library, covering all **237
-indicators** in its 10 function groups under the default `pre-release` Cargo
-feature (tracking upstream `main`), or **201 indicators** under the `stable`
-Cargo feature (tracking the latest stable release tag `v0.8.1`). The workspace
-provides typed batch and streaming APIs, plus a reflective Abstract API for
-selecting indicators at runtime.
+Rust 2024 bindings for the upstream TA-Lib C library. Both Cargo features
+provide typed batch and streaming APIs for the 237 indicators in the
+`v0.8.3` baseline. The default `pre-release` feature builds upstream `main`;
+`stable` builds a release tag. The reflective Abstract API also exposes
+indicators present in the loaded native library.
 
 ## Workspace architecture
 
@@ -15,21 +14,21 @@ selecting indicators at runtime.
 | [`ta-lib-macros`](crates/ta-lib-macros) | Implements `#[derive(FeatureSet)]` (`#[derive(TaStream)]`), `ta_call!`, `ta_batch_aligned!`, `ta_dyn_call!`, and `ta_indicators!`. |
 | [`ta-lib`](crates/ta-lib) | Exposes safe indicator functions, domain types, errors, runtime configuration and the Abstract API. |
 
-All indicators have typed batch and streaming bindings:
+The typed API covers these function groups in both builds:
 
-| Function group | `pre-release` (`main`, default) | `stable` (`v0.8.1`) |
-| --- | ---: | ---: |
-| Cycle Indicators | 8 | 5 |
-| Math Operators | 12 | 12 |
-| Math Transform | 15 | 15 |
-| Momentum Indicators | 63 | 47 |
-| Overlap Studies | 34 | 25 |
-| Pattern Recognition | 61 | 61 |
-| Price Transform | 6 | 6 |
-| Statistic Functions | 13 | 11 |
-| Volatility Indicators | 11 | 7 |
-| Volume Indicators | 14 | 12 |
-| **Total** | **237** | **201** |
+| Function group | Typed indicators |
+| --- | ---: |
+| Cycle Indicators | 8 |
+| Math Operators | 12 |
+| Math Transform | 15 |
+| Momentum Indicators | 63 |
+| Overlap Studies | 34 |
+| Pattern Recognition | 61 |
+| Price Transform | 6 |
+| Statistic Functions | 13 |
+| Volatility Indicators | 11 |
+| Volume Indicators | 14 |
+| **Total** | **237** |
 
 Indicator functions and stream types are re-exported at the `ta_lib` crate root;
 reflective functions live in `ta_lib::abstract_api`.
@@ -45,11 +44,15 @@ For a local checkout, add the high-level crate to your application's manifest:
 
 ```toml
 [dependencies]
-# Default (`pre-release` feature): tracks upstream `main` branch (237 indicators, cached in `target/ta-lib-main`)
+# Default (`pre-release`): builds upstream `main` from `target/ta-lib-main`.
 ta-lib = { path = "/path/to/ta-lib-rs/crates/ta-lib" }
+```
 
-# Optional (`stable` feature): tracks the latest upstream `v*` release tag (e.g. `v0.8.1`, 201 indicators)
-# ta-lib = { path = "/path/to/ta-lib-rs/crates/ta-lib", default-features = false, features = ["stable"] }
+To select the stable release ABI in your application:
+
+```sh
+cargo add ta-lib --path /path/to/ta-lib-rs/crates/ta-lib \
+    --no-default-features --features stable
 ```
 
 `ta-lib-sys` disables shared-library builds and development tools and enables a
@@ -60,8 +63,9 @@ library.
 By default (`pre-release` feature), `build.rs` automatically clones the upstream
 `main` branch from `https://github.com/TA-Lib/ta-lib.git` into Cargo's
 `target/ta-lib-main` directory and compiles it statically. Enabling the `stable`
-feature resolves the latest `v*` release tag instead and caches it under
-`target/ta-lib-<tag>`:
+feature reuses the highest cached release tag or selects the highest upstream
+release tag for a fresh build. If tag discovery is unavailable, it falls back
+to `v0.8.3`. Release sources are cached under `target/ta-lib-<tag>`:
 
 ```sh
 cargo build --workspace
@@ -221,8 +225,9 @@ use ta_lib::abstract_api::{FuncHandle, InputParameterType, ParamHolder};
 fn main() -> Result<(), Error> {
     initialize()?;
     assert_eq!(abstract_api::groups()?.len(), 10);
-    let expected = if cfg!(feature = "stable") { 201 } else { 237 };
-    assert_eq!(abstract_api::all_functions()?.len(), expected);
+    let functions = abstract_api::all_functions()?;
+    assert!(functions.len() >= 237);
+    assert_eq!(functions.len(), ta_lib::sys::GENERATED_STREAM_TYPE_COUNT);
     let handle = FuncHandle::get("SMA")?;
     let info = handle.info()?;
     assert_eq!(info.name, "SMA");

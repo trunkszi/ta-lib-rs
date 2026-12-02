@@ -31,8 +31,8 @@ fn catalog_exposes_all_groups_and_functions() -> Result<()> {
     assert!(groups.iter().any(|g| g == "Overlap Studies"));
     assert!(groups.iter().any(|g| g == "Momentum Indicators"));
     let mut functions = all_functions()?;
-    let expected_count = if cfg!(feature = "stable") { 201 } else { 237 };
-    assert_eq!(functions.len(), expected_count);
+    assert!(functions.len() >= 237);
+    assert_eq!(functions.len(), sys::GENERATED_STREAM_TYPE_COUNT);
     assert!(functions.iter().any(|name| name == "SMA"));
     let overlap = functions_in_group("Overlap Studies")?;
     assert!(overlap.iter().any(|name| name == "SMA"));
@@ -313,7 +313,6 @@ fn set_output_integer_matches_static_maxindex() {
 }
 
 /// Display shift is zero for SMA, `kijun` for the Ichimoku spans, and errors out of range.
-#[cfg(not(feature = "stable"))]
 #[test]
 fn display_shift_reports_native_placement() {
     init();

@@ -25,7 +25,6 @@ fn main() -> Result<()> {
         version_extra(),
     );
 
-    #[cfg(not(feature = "stable"))]
     {
         let init_count =
             ta_lib::runtime_info("count.initialize").context("query count.initialize")?;
